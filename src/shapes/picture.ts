@@ -195,12 +195,14 @@ function describeGeometryValue(value: unknown): string {
 /**
  * Validates the position and size options of a `PictureOptions` object before any package
  * mutation happens. Every option that is present must be a `number` and `Number.isFinite`;
- * `width` and `height` must additionally be greater than 0, and every value must convert to
- * a `Number.isSafeInteger` EMU so it can be written to the OOXML geometry. `x` and `y`
- * accept any finite number, including negative values, because a picture outside the canvas
- * is legal OOXML. Only absent (`undefined`) options are left untouched so the existing
- * defaults apply (0.5\" for position, the natural image size for dimensions); `null` is
- * rejected like any other invalid value.
+ * `width` and `height` must additionally be greater than 0 and must round to at least
+ * 1 EMU (values below 0.5/914400 inches round to 0 EMU and are rejected), and every value
+ * must convert to a `Number.isSafeInteger` EMU so it can be written to the OOXML geometry.
+ * `x` and `y` accept any finite number, including zero and small negative values that
+ * round to 0 EMU, because a picture outside the canvas is legal OOXML and the EMU > 0
+ * restriction applies only to dimensions. Only absent (`undefined`) options are left
+ * untouched so the existing defaults apply (0.5\" for position, the natural image size for
+ * dimensions); `null` is rejected like any other invalid value.
  *
  * Throws a `TypeError` naming the offending option and its value.
  */
@@ -212,7 +214,11 @@ export function validatePictureGeometry(options: PictureOptions = {}): void {
     if (typeof value !== 'number' || !Number.isFinite(value) || (positive && value <= 0)) {
       throw new TypeError(describeInvalidGeometry(name, value, positive));
     }
-    if (!Number.isSafeInteger(Math.round(value * EMU_PER_INCH))) {
+    const emu = Math.round(value * EMU_PER_INCH);
+    if (positive && emu < 1) {
+      throw new TypeError(`Invalid picture ${name}: expected a finite number greater than 0 whose EMU value rounds to at least 1, got ${describeGeometryValue(value)}.`);
+    }
+    if (!Number.isSafeInteger(emu)) {
       throw new TypeError(describeInvalidGeometry(name, value, positive, true));
     }
   }
