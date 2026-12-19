@@ -182,7 +182,10 @@ export class SlideBackground {
   set followMasterBackground(value: boolean) { if (value && this.bg) { delete this.cSld['p:bg']; this.markDirty(); } }
   get color(): string | undefined { return readAttr((((this.bg?.['p:bgPr'] as XmlNode|undefined)?.['a:solidFill'] as XmlNode|undefined)?.['a:srgbClr'] as XmlNode|undefined), 'val'); }
   set color(value: string | undefined) {
-    if (!value) { if (this.bg) delete this.cSld['p:bg']; this.markDirty(); return; }
+    if (value === undefined || value === '') { if (this.bg) delete this.cSld['p:bg']; this.markDirty(); return; }
+    if (typeof value !== 'string' || !/^#?[0-9a-fA-F]{6}$/.test(value)) {
+      throw new TypeError('Invalid background color: expected exactly six hex digits, optionally prefixed with #');
+    }
     this.cSld['p:bg'] = { 'p:bgPr': { 'a:solidFill': { 'a:srgbClr': { '@_val': value.replace(/^#/, '') } } } };
     this.markDirty();
   }
