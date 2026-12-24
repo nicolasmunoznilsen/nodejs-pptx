@@ -177,10 +177,10 @@ export function naturalImageSize(image: ImageData): { width: number; height: num
 }
 
 /** @internal Shared message for rejected picture geometry options. */
-function describeInvalidGeometry(name: string, value: unknown, positive: boolean, representable = false): string {
-  const expected = representable
-    ? `a finite number${positive ? ' greater than 0' : ''} whose EMU value is a safe integer`
-    : positive ? 'a finite number greater than 0' : 'a finite number';
+function describeInvalidGeometry(name: string, value: unknown, positive: boolean, representable: false | 'safe' | 'nonzero' = false): string {
+  let expected = positive ? 'a finite number greater than 0' : 'a finite number';
+  if (representable === 'safe') expected += ' whose EMU value is a safe integer';
+  if (representable === 'nonzero') expected += ' whose rounded EMU value is at least 1';
   return `Invalid picture ${name}: expected ${expected}, got ${describeGeometryValue(value)}.`;
 }
 
@@ -196,9 +196,12 @@ function describeGeometryValue(value: unknown): string {
  * Validates the position and size options of a `PictureOptions` object before any package
  * mutation happens. Every option that is present must be a `number` and `Number.isFinite`;
  * `width` and `height` must additionally be greater than 0, and every value must convert to
- * a `Number.isSafeInteger` EMU so it can be written to the OOXML geometry. `x` and `y`
- * accept any finite number, including negative values, because a picture outside the canvas
- * is legal OOXML. Only absent (`undefined`) options are left untouched so the existing
+ * a `Number.isSafeInteger` EMU so it can be written to the OOXML geometry. `width` and
+ * `height` must also round to at least 1 EMU: a dimension below 0.5/914400 inches would
+ * serialize as `cx="0"`/`cy="0"`, which is not a representable picture size. `x` and `y`
+ * accept any finite number, including negative values and values whose EMU rounds to 0,
+ * because a picture outside the canvas or flush with an edge is legal OOXML. Only absent
+ * (`undefined`) options are left untouched so the existing
  * defaults apply (0.5\" for position, the natural image size for dimensions); `null` is
  * rejected like any other invalid value.
  *
@@ -212,8 +215,12 @@ export function validatePictureGeometry(options: PictureOptions = {}): void {
     if (typeof value !== 'number' || !Number.isFinite(value) || (positive && value <= 0)) {
       throw new TypeError(describeInvalidGeometry(name, value, positive));
     }
-    if (!Number.isSafeInteger(Math.round(value * EMU_PER_INCH))) {
-      throw new TypeError(describeInvalidGeometry(name, value, positive, true));
+    const emu = Math.round(value * EMU_PER_INCH);
+    if (!Number.isSafeInteger(emu)) {
+      throw new TypeError(describeInvalidGeometry(name, value, positive, 'safe'));
+    }
+    if (positive && emu === 0) {
+      throw new TypeError(describeInvalidGeometry(name, value, positive, 'nonzero'));
     }
   }
 }
