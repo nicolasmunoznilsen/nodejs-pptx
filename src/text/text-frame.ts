@@ -1,8 +1,9 @@
-import { arr, type XmlNode } from '../ooxml/xml.js';
+import { arr, readAttr, type XmlNode } from '../ooxml/xml.js';
 import { assertAlignment } from './alignment.js';
 import { assertMarginInches, explicitMarginEmu, MARGIN_DEFAULT_EMU, marginEmu, readMarginInches, writeMarginInches, type TextFrameMarginSide } from './margins.js';
 import { Paragraph } from './paragraph.js';
 import type { ParagraphAlignment } from './alignment.js';
+import { assertVerticalAnchor, readVerticalAnchor, verticalAnchorToOoxml, writeVerticalAnchor, type VerticalAnchor } from './vertical-anchor.js';
 
 export class TextFrame {
   constructor(private readonly txBody: XmlNode, private readonly markDirty: () => void) {}
@@ -11,6 +12,29 @@ export class TextFrame {
   set text(value: string) {
     const lines = value.split('\n');
     this.txBody['a:p'] = lines.map(line => ({ 'a:r': { 'a:t': line } }));
+    this.markDirty();
+  }
+
+  /**
+   * Vertical anchoring of the text frame, backed by `a:bodyPr/@anchor`.
+   * `undefined` means that the attribute is absent (or unknown), so the value
+   * is inherited from the presentation's text styles.
+   */
+  get verticalAnchor(): VerticalAnchor | undefined { return readVerticalAnchor(this.bodyPrNode); }
+  set verticalAnchor(value: VerticalAnchor | undefined) {
+    // Validate before looking at or changing the XML. In particular, an invalid
+    // value must not cause a missing bodyPr to be created.
+    const next = assertVerticalAnchor(value);
+    const bodyPr = this.bodyPrNode;
+    const current = readAttr(bodyPr, 'anchor');
+    const nextRaw = verticalAnchorToOoxml(next);
+    // Compare raw OOXML values rather than the public getter. Unknown values
+    // therefore survive reads and no-op writes, while an explicit assignment
+    // (including undefined) still replaces or removes them.
+    if (current === nextRaw) return;
+    const target = bodyPr ?? (next === undefined ? undefined : this.bodyPr(true));
+    if (!target) return;
+    writeVerticalAnchor(target, next);
     this.markDirty();
   }
 

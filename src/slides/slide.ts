@@ -9,6 +9,7 @@ import { RelationshipCollection } from '../package/relationships.js';
 import { ShapeCollection } from '../shapes/shape-collection.js';
 import { detectImage, naturalImageSize, pictureXml, validatePictureGeometry, type ImageData, type PictureInfo, type PictureOptions } from '../shapes/picture.js';
 import { textBoxXml, type TextBoxInfo, type TextBoxOptions } from '../shapes/text-box.js';
+import { assertVerticalAnchor } from '../text/vertical-anchor.js';
 import type { Shape } from '../shapes/shape.js';
 import { PlaceholderCollection, placeholdersFromTree } from './placeholders.js';
 import type { SlideLayout } from '../presentation/slide-layout.js';
@@ -42,6 +43,7 @@ export class Slide {
       width: shape.width,
       height: shape.height,
       alignment: shape.textFrame.alignment,
+      verticalAnchor: shape.textFrame.verticalAnchor,
       margin: shape.textFrame.margin,
       marginLeft: shape.textFrame.marginLeft,
       marginTop: shape.textFrame.marginTop,
@@ -63,6 +65,9 @@ export class Slide {
   }
 
   addTextBox(text: string, options: TextBoxOptions = {}): TextBoxInfo {
+    // Validate before allocating or changing anything on the slide. In particular,
+    // an invalid anchor must leave both the XML and the dirty flag untouched.
+    assertVerticalAnchor(options.verticalAnchor);
     const shapes = arr(this.spTree['p:sp'] as XmlNode | XmlNode[] | undefined);
     const id = nextShapeId(this.spTree);
     shapes.push(textBoxXml(text, id, options));

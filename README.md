@@ -99,6 +99,7 @@ npx vite-node examples/read-all-text.ts input.pptx
 - `paragraph.runs`
 - `paragraph.alignment`
 - `textFrame.alignment`
+- `textFrame.verticalAnchor`
 - `textFrame.marginLeft` / `marginTop` / `marginRight` / `marginBottom` / `margin`
 - `run.text`
 - `run.font`
@@ -198,6 +199,30 @@ through `Object.hasOwn` on frozen lookup tables, so names inherited from `Object
 (`constructor`, `toString`, `__proto__`, ...) never resolve: a document containing `algn="constructor"`
 reads back as inherited alignment (`undefined`) instead of leaking an inherited value, and assigning
 such a name throws instead of writing it into the XML.
+
+### Vertical anchoring
+
+`textFrame.verticalAnchor` reads and writes the vertical anchoring of a text frame through
+`a:bodyPr/@anchor`. The public values are `'top'`, `'middle'`, and `'bottom'`, mapped to the OOXML
+values `t`, `ctr`, and `b` respectively. `undefined` means that the value is inherited; assigning it
+removes the `anchor` attribute. Invalid values throw a `TypeError` before changing the presentation.
+
+```ts
+const frame = slide.shapes.findByName('Title 1')!.textFrame;
+
+frame.verticalAnchor = 'middle';   // <a:bodyPr anchor="ctr"/>
+frame.verticalAnchor = undefined;  // removes anchor, so the value is inherited again
+```
+
+`slide.addTextBox()` accepts the same option, and `slide.getTextBoxes()` reports it:
+
+```ts
+slide.addTextBox('Bottom aligned', { verticalAnchor: 'bottom' });
+```
+
+Reading an anchor, or assigning the value already in effect, does not mark the slide dirty. Existing
+`a:bodyPr` attributes and children are preserved; a missing `a:bodyPr` is created only when a write
+needs it, as the first child of `p:txBody`.
 
 ### Text-frame margins
 
