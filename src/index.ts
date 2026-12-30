@@ -12,6 +12,7 @@ export { type ImageData, type ImageFormat, type PictureInfo, type PictureOptions
 export { TextFrame } from './text/text-frame.js';
 export { Paragraph } from './text/paragraph.js';
 export { type ParagraphAlignment, ALIGNMENT_TO_OOXML, OOXML_TO_ALIGNMENT, alignmentToOoxml, alignmentFromOoxml } from './text/alignment.js';
+export { type VerticalAnchor, VERTICAL_ANCHOR_TO_OOXML, OOXML_TO_VERTICAL_ANCHOR, verticalAnchorToOoxml, verticalAnchorFromOoxml, assertVerticalAnchor } from './text/vertical-anchor.js';
 export { type TextFrameMarginSide, MARGIN_ATTR, MARGIN_DEFAULT_EMU, MARGIN_OPTION, MARGIN_SIDES, marginAttrFor, readMarginInches, writeMarginInches, assertMarginSide, assertMarginInches } from './text/margins.js';
 export { Run, type RunFont } from './text/run.js';
 export { PptxPackage } from './package/pptx-package.js';
