@@ -189,7 +189,18 @@ function describeGeometryValue(value: unknown): string {
   if (typeof value === 'string') return JSON.stringify(value);
   if (typeof value === 'number') return String(value);
   if (typeof value === 'bigint' || typeof value === 'boolean' || value === null || value === undefined) return String(value);
-  return JSON.stringify(value) ?? String(value);
+  try {
+    const serialized = JSON.stringify(value);
+    if (serialized !== undefined) return serialized;
+  } catch {
+    // Fall through to String so circular or otherwise unserializable values still
+    // produce the geometry error that names the invalid field.
+  }
+  try {
+    return String(value);
+  } catch {
+    return '<unserializable value>';
+  }
 }
 
 /**
@@ -212,8 +223,12 @@ export function validatePictureGeometry(options: PictureOptions = {}): void {
     if (typeof value !== 'number' || !Number.isFinite(value) || (positive && value <= 0)) {
       throw new TypeError(describeInvalidGeometry(name, value, positive));
     }
-    if (!Number.isSafeInteger(Math.round(value * EMU_PER_INCH))) {
+    const emu = Math.round(value * EMU_PER_INCH);
+    if (!Number.isSafeInteger(emu)) {
       throw new TypeError(describeInvalidGeometry(name, value, positive, true));
+    }
+    if (positive && emu === 0) {
+      throw new TypeError(`Invalid picture ${name}: expected a positive size that rounds to a non-zero EMU (at least 1 EMU), got ${describeGeometryValue(value)}.`);
     }
   }
 }
